@@ -1,48 +1,72 @@
+import mongoose from "mongoose";
 import User from "../models/User.js";
 import FriendRequest from "../models/FriendRequest.js";
+import { sendNotification } from "../lib/socket.js";
+import { getCache, setCache, deleteCache } from "../lib/redis.js";
 
 export async function getRecommendedUsers(req,res){
     try{
-        const currentUserId = req.user.id;
+        const currentUserId = new mongoose.Types.ObjectId(req.user.id);
         const currentUser = req.user;
+        const friendIds = (currentUser.friends || []).map(id => new mongoose.Types.ObjectId(id));
 
-        // Get all eligible users first
-        const allUsers = await User.find({
-            $and: [
-                {_id: {$ne: currentUserId}},  //exclude current user
-                {_id: {$nin: currentUser.friends}},  //exclude current user's friends
-                {isOnboarded: true}
-            ]
-        });
+        const myNative = currentUser.nativeLanguage || "";
+        const myLearning = currentUser.learningLanguage || "";
 
-        // Sort users by language match quality in JavaScript
-        const sortedUsers = allUsers.sort((a, b) => {
-            // Check if user 'a' is a perfect match
-            const aPerfectMatch = a.nativeLanguage === currentUser.learningLanguage && 
-                                 a.learningLanguage === currentUser.nativeLanguage;
-            
-            // Check if user 'b' is a perfect match
-            const bPerfectMatch = b.nativeLanguage === currentUser.learningLanguage && 
-                                 b.learningLanguage === currentUser.nativeLanguage;
-            
-            // Perfect matches come first
-            if (aPerfectMatch && !bPerfectMatch) return -1;
-            if (!aPerfectMatch && bPerfectMatch) return 1;
-            
-            // Check partial matches
-            const aPartialMatch = a.nativeLanguage === currentUser.learningLanguage || 
-                                 a.learningLanguage === currentUser.nativeLanguage;
-            
-            const bPartialMatch = b.nativeLanguage === currentUser.learningLanguage || 
-                                 b.learningLanguage === currentUser.nativeLanguage;
-            
-            // Partial matches come second
-            if (aPartialMatch && !bPartialMatch) return -1;
-            if (!aPartialMatch && bPartialMatch) return 1;
-            
-            // If same match type, maintain original order
-            return 0;
-        });
+        // Check cache first
+        const cacheKey = `recommendations:${currentUserId}`;
+        const cachedUsers = await getCache(cacheKey);
+        if (cachedUsers) {
+            console.log(`Cache hit for ${cacheKey}`);
+            return res.status(200).json(cachedUsers);
+        }
+        console.log(`Cache miss for ${cacheKey}`);
+
+        // Get users and calculate match score using MongoDB Aggregation Pipeline
+        const sortedUsers = await User.aggregate([
+            {
+                $match: {
+                    _id: { $ne: currentUserId, $nin: friendIds },
+                    isOnboarded: true
+                }
+            },
+            {
+                $addFields: {
+                    matchScore: {
+                        $cond: {
+                            if: {
+                                $and: [
+                                    { $eq: [{ $strCaseCmp: ["$nativeLanguage", myLearning] }, 0] },
+                                    { $eq: [{ $strCaseCmp: ["$learningLanguage", myNative] }, 0] }
+                                ]
+                            },
+                            then: 2, // Perfect Match
+                            else: {
+                                $cond: {
+                                    if: {
+                                        $or: [
+                                            { $eq: [{ $strCaseCmp: ["$nativeLanguage", myLearning] }, 0] },
+                                            { $eq: [{ $strCaseCmp: ["$learningLanguage", myNative] }, 0] }
+                                        ]
+                                    },
+                                    then: 1, // Partial Match
+                                    else: 0
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                $sort: {
+                    matchScore: -1,
+                    createdAt: -1
+                }
+            }
+        ]);
+
+        // Save to cache (TTL: 5 minutes)
+        await setCache(cacheKey, sortedUsers, 300);
 
         res.status(200).json(sortedUsers);
     } catch(error){
@@ -101,6 +125,12 @@ export async function sendFriendRequest(req,res){
             throw dbError;
         }
 
+        // Populate sender details for real-time notification
+        const populatedRequest = await FriendRequest.findById(friendRequest._id)
+            .populate('sender', 'fullName profilePic nativeLanguage learningLanguage');
+        
+        sendNotification(recipientId, 'friend_request_received', populatedRequest);
+
         res.status(201).json(friendRequest)
     } catch(error){
         console.error("error in sendFriendRequest controller", error.message);
@@ -135,6 +165,16 @@ export async function acceptFriendRequest(req,res){
         await User.findByIdAndUpdate(friendRequest.recipient, {
             $addToSet: { friends: friendRequest.sender},
         });
+
+        // Populate recipient details for real-time notification
+        const populatedRequest = await FriendRequest.findById(requestId)
+            .populate('recipient', 'fullName profilePic');
+
+        sendNotification(friendRequest.sender, 'friend_request_accepted', populatedRequest);
+
+        // Invalidate recommendations cache for both users
+        await deleteCache(`recommendations:${friendRequest.sender}`);
+        await deleteCache(`recommendations:${friendRequest.recipient}`);
 
         res.status(200).json({message: 'Friend request accepted'});
     } catch(error){
