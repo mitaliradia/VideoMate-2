@@ -1,10 +1,12 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import useAuthUser from '../hooks/useAuthUser'
 import { Link, useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellIcon, LogOutIcon, ShipWheelIcon } from 'lucide-react';
 import { getFriendRequests, logout } from '../lib/api';
 import ThemeSelector from './ThemeSelector';
+import { useSocketStore } from '../store/useSocketStore.js';
+import toast from 'react-hot-toast';
 
 const Navbar = () => {
     const {authUser} = useAuthUser();
@@ -12,6 +14,7 @@ const Navbar = () => {
     const isChatPage = location.pathname?.startsWith('/chat');
 
     const queryClient = useQueryClient();
+    const { socket } = useSocketStore();
 
     // Get friend requests for notification badge
     const {data: friendRequests} = useQuery({
@@ -19,6 +22,38 @@ const Navbar = () => {
         queryFn: getFriendRequests,
         enabled: !!authUser
     });
+
+    useEffect(() => {
+        if (!socket) return;
+
+        const handleRequestReceived = (data) => {
+            console.log("Friend request received via socket:", data);
+            queryClient.invalidateQueries({ queryKey: ['friendRequests'] });
+            toast.success(`${data.sender.fullName} sent you a friend request!`, {
+                icon: '🔔',
+                duration: 4000
+            });
+        };
+
+        const handleRequestAccepted = (data) => {
+            console.log("Friend request accepted via socket:", data);
+            queryClient.invalidateQueries({ queryKey: ['friendRequests'] });
+            queryClient.invalidateQueries({ queryKey: ['friends'] });
+            queryClient.invalidateQueries({ queryKey: ['users'] });
+            toast.success(`${data.recipient.fullName} accepted your friend request!`, {
+                icon: '🎉',
+                duration: 4000
+            });
+        };
+
+        socket.on('friend_request_received', handleRequestReceived);
+        socket.on('friend_request_accepted', handleRequestAccepted);
+
+        return () => {
+            socket.off('friend_request_received', handleRequestReceived);
+            socket.off('friend_request_accepted', handleRequestAccepted);
+        };
+    }, [socket, queryClient]);
 
     const notificationCount = (friendRequests?.incomingReqs?.length || 0) + (friendRequests?.acceptedReqs?.length || 0);
 

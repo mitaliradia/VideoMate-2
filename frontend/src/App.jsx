@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import {Navigate,Route, Routes} from 'react-router';
 
 import HomePage from './pages/HomePage.jsx';
@@ -15,12 +15,28 @@ import PageLoader from './components/PageLoader.jsx';
 import useAuthUser from './hooks/useAuthUser.js';
 import Layout from './components/Layout.jsx';
 import { useThemeStore } from './store/useThemeStore.js';
+import { useSocketStore } from './store/useSocketStore.js';
+import VocabularyPage from './pages/VocabularyPage.jsx';
+import CalendarPage from './pages/CalendarPage.jsx';
 
 const App = () => {
   //axios
   //react query tanstack query
   const {isLoading, authUser} = useAuthUser();
   const {theme} = useThemeStore();
+  const { connectSocket, disconnectSocket } = useSocketStore();
+
+  useEffect(() => {
+    if (authUser) {
+      connectSocket(authUser._id);
+    } else {
+      disconnectSocket();
+    }
+    // Clean up connection on unmount
+    return () => {
+      disconnectSocket();
+    };
+  }, [authUser, connectSocket, disconnectSocket]);
 
   const isAuthenticated = Boolean(authUser);
   const isOnboarded = authUser?.isOnboarded;
@@ -93,6 +109,26 @@ const App = () => {
             <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
           )}
         />    
+        <Route 
+          path='/vocabulary' 
+          element={isAuthenticated && isOnboarded ? (
+            <Layout showSidebar={true}>
+              <VocabularyPage />
+            </Layout>
+          ) : (
+            <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
+          )}
+        />
+        <Route 
+          path='/calendar' 
+          element={isAuthenticated && isOnboarded ? (
+            <Layout showSidebar={true}>
+              <CalendarPage />
+            </Layout>
+          ) : (
+            <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
+          )}
+        />
         <Route 
           path='/chat/:id' 
           element={isAuthenticated && isOnboarded ? (
