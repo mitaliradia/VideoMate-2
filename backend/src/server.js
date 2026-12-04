@@ -12,7 +12,7 @@ import translateRoutes from './routes/translate.route.js';
 import {connectDB} from './lib/db.js';
 
 const app = express();
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 5000;
 
 app.use(cors({
     origin: true, // Allow all origins in development
@@ -20,6 +20,10 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(cookieParser());
+
+app.get('/api/health', (req, res) => {
+    res.status(200).json({ status: 'ok' });
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
