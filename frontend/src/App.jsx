@@ -16,8 +16,6 @@ import useAuthUser from './hooks/useAuthUser.js';
 import Layout from './components/Layout.jsx';
 import { useThemeStore } from './store/useThemeStore.js';
 import { useSocketStore } from './store/useSocketStore.js';
-import VocabularyPage from './pages/VocabularyPage.jsx';
-import CalendarPage from './pages/CalendarPage.jsx';
 
 const App = () => {
   //axios
@@ -109,26 +107,6 @@ const App = () => {
             <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
           )}
         />    
-        <Route 
-          path='/vocabulary' 
-          element={isAuthenticated && isOnboarded ? (
-            <Layout showSidebar={true}>
-              <VocabularyPage />
-            </Layout>
-          ) : (
-            <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
-          )}
-        />
-        <Route 
-          path='/calendar' 
-          element={isAuthenticated && isOnboarded ? (
-            <Layout showSidebar={true}>
-              <CalendarPage />
-            </Layout>
-          ) : (
-            <Navigate to={!isAuthenticated ? '/login' : '/onboarding'} />
-          )}
-        />
         <Route 
           path='/chat/:id' 
           element={isAuthenticated && isOnboarded ? (
