@@ -37,7 +37,7 @@ const LoginPage = () => {
         {/*ERROR MESSAGE IF ANY*/}
           {error && (
             <div className='alert alert-error mb-4'>
-              <span>{error.response.data.message}</span>
+              <span>{error?.response?.data?.message || error.message || 'Login failed'}</span>
             </div>
           )}
 
@@ -46,7 +46,7 @@ const LoginPage = () => {
             <form onSubmit={handleLogin}>
               <div className='space-y-4'>
                 <div>
-                  <h2 className='text-xl font-semibold'>Create an Account</h2>
+                  <h2 className='text-xl font-semibold'>Welcome Back</h2>
                   <p className='text-sm opacity-70'>
                     Sign in to your account to continue your language journey
                   </p>
