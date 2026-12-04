@@ -62,6 +62,12 @@ export async function getRecommendedUsers(req,res){
                     matchScore: -1,
                     createdAt: -1
                 }
+            },
+            {
+                $project: {
+                    password: 0,
+                    email: 0
+                }
             }
         ]);
 
@@ -84,7 +90,7 @@ export async function getMyFriends(req,res){
         res.status(200).json(user.friends);
     } catch(error){
         console.error("Error in getMyFriends controller", error.message);
-        res.status(500).json({message: "Interval Server Error"});
+        res.status(500).json({message: "Internal Server Error"});
     }
     
 }
@@ -134,7 +140,7 @@ export async function sendFriendRequest(req,res){
         res.status(201).json(friendRequest)
     } catch(error){
         console.error("error in sendFriendRequest controller", error.message);
-        res.status(500).json({message:'Interval server error'});
+        res.status(500).json({message:'Internal server error'});
     }
 }
 
@@ -179,7 +185,7 @@ export async function acceptFriendRequest(req,res){
         res.status(200).json({message: 'Friend request accepted'});
     } catch(error){
         console.log("error in acceptFriendRequest controller", error.message);
-        res.status(500).json({message: "Interval server error"});
+        res.status(500).json({message: "Internal server error"});
 
     }
 }
