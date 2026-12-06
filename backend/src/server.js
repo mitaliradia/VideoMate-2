@@ -9,7 +9,8 @@ import authRoutes from './routes/auth.route.js';
 import userRoutes from './routes/user.route.js';
 import chatRoutes from './routes/chat.route.js';
 import translateRoutes from './routes/translate.route.js';
-import {connectDB} from './lib/db.js';
+import { connectDB } from './lib/db.js';
+import { seedDatabase } from './lib/seed.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -33,7 +34,8 @@ app.use('/api/translate', translateRoutes);
 const httpServer = createServer(app);
 initializeSocket(httpServer);
 
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, async () => {
     console.log(`Server started at port ${PORT}`);
-    connectDB();
+    await connectDB();
+    await seedDatabase();
 });

@@ -8,7 +8,7 @@
 ## Architecture & Core Backend Features
 
 - **Authentication & Session Security**: Email/password registration and login using `bcryptjs` (10 salt rounds) and stateless JWTs stored in `httpOnly`, `sameSite: 'strict'` cookies (`7d` expiry), enforced via `protectRoute` middleware with explicit `401` handling for missing/expired/invalid tokens.
-- **Language-Partner Matching Engine**: MongoDB Aggregation Pipeline (`GET /api/users`) that filters out the current user, existing friends, and non-onboarded profiles, computes a weighted `matchScore` (`2` for mutual native/learning match, `1` for single-direction match, `0` otherwise) using case-insensitive `$strCaseCmp`, and strips sensitive fields (`password`, `email`) via `$project`.
+- **Language-Partner Matching Engine**: MongoDB Aggregation Pipeline (`GET /api/users`) that filters out the current user, existing friends, and non-onboarded profiles, computes a weighted `matchScore` (`2` for mutual native/learning match, `1` for single-direction match, `0` otherwise) using case-insensitive `$strcasecmp`, and strips sensitive fields (`password`, `email`) via `$project`.
 - **Caching & Graceful Degradation**:
   - **Recommendations Cache** (`backend/src/lib/redis.js`): Cache-aside pattern (`recommendations:<userId>`, 5-minute TTL) invalidated when a friend request is accepted. Uses Redis when `REDIS_URL` is configured and automatically falls back to a bounded in-memory TTL `Map` (500 entries) if Redis is unavailable.
   - **Translation Cache** (`backend/src/lib/translate.js`): Bounded in-memory cache (1-hour TTL, max 1,000 items) keyed by `messageId` or SHA-256 text hash to avoid duplicate external translation API calls and reduce latency/cost.
@@ -93,6 +93,11 @@ Once running:
 - **Backend API**: `http://localhost:5000` (`http://localhost:5000/api/health`)
 - **MongoDB**: `localhost:27019` (container port `27017`)
 - **Redis**: `localhost:6380` (container port `6379`)
+
+#### Demo Account (Auto-Seeded on Startup)
+On startup, the backend automatically seeds 6 onboarded language-exchange partners, 1 accepted friendship, and 1 pending friend request (idempotent). You can sign up as a new user or log in immediately with:
+- **Email**: `demo@videomate.dev`
+- **Password**: `password123`
 
 | Feature | Works without `.env`? | Notes |
 |---|---|---|

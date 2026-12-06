@@ -36,8 +36,8 @@ export async function getRecommendedUsers(req,res){
                         $cond: {
                             if: {
                                 $and: [
-                                    { $eq: [{ $strCaseCmp: ["$nativeLanguage", myLearning] }, 0] },
-                                    { $eq: [{ $strCaseCmp: ["$learningLanguage", myNative] }, 0] }
+                                    { $eq: [{ $strcasecmp: [{ $ifNull: ["$nativeLanguage", ""] }, myLearning] }, 0] },
+                                    { $eq: [{ $strcasecmp: [{ $ifNull: ["$learningLanguage", ""] }, myNative] }, 0] }
                                 ]
                             },
                             then: 2, // Perfect Match
@@ -45,8 +45,8 @@ export async function getRecommendedUsers(req,res){
                                 $cond: {
                                     if: {
                                         $or: [
-                                            { $eq: [{ $strCaseCmp: ["$nativeLanguage", myLearning] }, 0] },
-                                            { $eq: [{ $strCaseCmp: ["$learningLanguage", myNative] }, 0] }
+                                            { $eq: [{ $strcasecmp: [{ $ifNull: ["$nativeLanguage", ""] }, myLearning] }, 0] },
+                                            { $eq: [{ $strcasecmp: [{ $ifNull: ["$learningLanguage", ""] }, myNative] }, 0] }
                                         ]
                                     },
                                     then: 1, // Partial Match
