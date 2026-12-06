@@ -70,28 +70,56 @@
 - `GET /api/users/friend-requests` — Fetch incoming pending requests & accepted notifications
 - `GET /api/users/outgoing-friend-requests` — Fetch outgoing pending requests
 
-### Chat & Translation (Protected)
-- `GET /api/chat/token` — Generate Stream Chat/Video token for authenticated user
-- `POST /api/translate/translate` — Translate text to `targetLanguage` (with server-side cache)
-- `GET /api/health` — API health check (`200 { status: "ok" }`)
+### Chat, Translation & Health
+- `GET /api/chat/token` *(Protected)* — Generate Stream Chat/Video token for authenticated user (`503` if Stream keys are not set)
+- `POST /api/translate/translate` *(Protected)* — Translate text to `targetLanguage` (with server-side cache)
+- `GET /api/health` *(Public)* — API health check (`200 { status: "ok" }`)
 
 ---
 
 ## Local Setup
 
-### Option 1: One-Command API Setup (Docker Compose)
-Starts the **Express API**, **MongoDB**, and **Redis** together in one command:
+### Option 1: One-Command Full-Stack Setup (Docker Compose)
+> **Requires only Docker Desktop.** No `.env` file or external API keys are needed to run the database, cache, API, and UI locally.
 
 ```bash
+git clone https://github.com/mitaliradia/VideoMate-2.git
+cd VideoMate-2
 docker compose up --build
 ```
 
-The API will be available at `http://localhost:5000` (check `http://localhost:5000/api/health`).  
-*(Optional: set `STREAM_API_KEY` and `STREAM_API_SECRET` in your shell or a root `.env` file if testing Stream Chat/Video token generation.)*
+Once running:
+- **Frontend UI**: `http://localhost:3000`
+- **Backend API**: `http://localhost:5000` (`http://localhost:5000/api/health`)
+- **MongoDB**: `localhost:27019` (container port `27017`)
+- **Redis**: `localhost:6380` (container port `6379`)
 
-To run the frontend alongside Docker:
+| Feature | Works without `.env`? | Notes |
+|---|---|---|
+| Signup, Login, JWT Cookies, Onboarding | Yes | Persisted in MongoDB |
+| Language-Partner Matching & Redis Cache | Yes | MongoDB Aggregation + Redis cache-aside |
+| Friend Requests & Real-Time Socket.io Alerts | Yes | Open two browser tabs/users to test live |
+| Message Translation (`/translation-demo`) | Yes | Cached server-side (`1-hr` TTL) |
+| Live Stream Chat & WebRTC Video Calls | Optional | Copy `.env.example` to `.env` and add Stream keys |
+
+#### Quick API & Auth Smoke Test
 ```bash
-cd frontend && npm install && npm run dev
+# 1. Health check -> 200 {"status":"ok"}
+curl -i http://localhost:5000/api/health
+
+# 2. Protected route without JWT cookie -> 401 Unauthorized
+curl -i http://localhost:5000/api/users
+
+# 3. Sign up (saves httpOnly cookie) & access protected /me -> 201, then 200
+curl -i -c cookies.txt -X POST http://localhost:5000/api/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"fullName":"Test User","email":"test@example.com","password":"password123"}'
+curl -i -b cookies.txt http://localhost:5000/api/auth/me
+```
+
+To stop containers (add `-v` to wipe the MongoDB volume):
+```bash
+docker compose down
 ```
 
 ### Option 2: Manual Local Setup
