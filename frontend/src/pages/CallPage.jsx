@@ -28,14 +28,19 @@ const CallPage = () => {
 
   const {authUser,isLoading}= useAuthUser();
 
-  const {data:tokenData} = useQuery({
+  const { data: tokenData, error: tokenError } = useQuery({
     queryKey: ['streamToken'],
     queryFn: getStreamToken,
-    enabled: !!authUser
+    enabled: !!authUser && Boolean(STREAM_API_KEY),
+    retry: false,
   })
 
   useEffect(() => {
     const initCall=async() => {
+      if (!STREAM_API_KEY || tokenError) {
+        setIsConnecting(false);
+        return;
+      }
       if(!tokenData?.token || !authUser || !callId) return;
       try{
         console.log('Initializing Stream video client...');
@@ -67,7 +72,7 @@ const CallPage = () => {
       }
     }
     initCall();
-  },[tokenData, authUser, callId]);
+  },[tokenData, tokenError, authUser, callId]);
 
   if(isLoading || isConnecting) return <PageLoader />;
   return (

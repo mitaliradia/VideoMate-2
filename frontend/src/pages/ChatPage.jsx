@@ -32,14 +32,19 @@ const ChatPage = () => {
 
   const { authUser } = useAuthUser();
 
-  const { data: tokenData } = useQuery({
+  const { data: tokenData, error: tokenError } = useQuery({
     queryKey: ["streamToken"],
     queryFn: getStreamToken,
-    enabled: !!authUser, // this will run only when authUser is available
+    enabled: !!authUser && Boolean(STREAM_API_KEY),
+    retry: false,
   });
 
   useEffect(() => {
     const initChat = async () => {
+      if (!STREAM_API_KEY || tokenError) {
+        setLoading(false);
+        return;
+      }
       if (!tokenData?.token || !authUser) return;
 
       try {
@@ -83,7 +88,7 @@ const ChatPage = () => {
     };
 
     initChat();
-  }, [tokenData, authUser, targetUserId]);
+  }, [tokenData, tokenError, authUser, targetUserId]);
 
   const handleVideoCall = () => {
     if (channel) {
@@ -97,7 +102,21 @@ const ChatPage = () => {
     }
   };
 
-  if (loading || !chatClient || !channel) return <ChatLoader />;
+  if (loading) return <ChatLoader />;
+
+  if (!STREAM_API_KEY || tokenError || !chatClient || !channel) {
+    return (
+      <div className="h-[80vh] flex items-center justify-center p-6">
+        <div className="card bg-base-200 max-w-md w-full p-6 text-center space-y-2">
+          <h2 className="text-lg font-semibold">Live Chat Unavailable</h2>
+          <p className="text-sm opacity-75">
+            {tokenError?.response?.data?.message ||
+              "Stream API credentials are not configured. Set STREAM_API_KEY, STREAM_API_SECRET, and VITE_STREAM_API_KEY to enable live chat."}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-[93vh]">
